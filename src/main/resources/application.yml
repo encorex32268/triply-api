@@ -15,20 +15,14 @@ spring:
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: none
-  security:
-    oauth2:
-      resourceserver:
-        jwt:
-          issuer-uri: https://${SUPABASE_PROJECT_REF:demo-project}.supabase.co/auth/v1
-          jwk-set-uri: https://${SUPABASE_PROJECT_REF:demo-project}.supabase.co/auth/v1/.well-known/jwks.json
-          jws-algorithms: ES256
-
-supabase:
-  url: https://${SUPABASE_PROJECT_REF:demo-project}.supabase.co
-  publishable-key: ${SUPABASE_PUBLISHABLE_KEY:demo-publishable-key}
+      ddl-auto: ${JPA_DDL_AUTO:update}
 
 app:
+  jwt:
+    secret: ${JWT_SECRET:triply-dev-jwt-secret-key-at-least-32-bytes-long!}
+    issuer: ${JWT_ISSUER:triply}
+    access-token-expiration-seconds: ${JWT_ACCESS_TOKEN_EXPIRATION_SECONDS:900}
+    refresh-token-expiration-seconds: ${JWT_REFRESH_TOKEN_EXPIRATION_SECONDS:2592000}
   cors:
     allowed-origins:
       - ${FRONTEND_ORIGIN:http://localhost:3000}

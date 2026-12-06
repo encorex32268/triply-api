@@ -1,14 +1,16 @@
 package com.lihan.triply.auth.controller
 
+import com.lihan.triply.auth.dto.AuthRequest
+import com.lihan.triply.auth.dto.RefreshRequest
+import com.lihan.triply.auth.dto.RegisterRequest
 import com.lihan.triply.auth.dto.TokenPair
-import com.lihan.triply.auth.exception.AuthRateLimitException
-import com.lihan.triply.auth.exception.EmailNotConfirmedException
 import com.lihan.triply.auth.exception.InvalidCredentialsException
 import com.lihan.triply.auth.exception.UserAlreadyExistsException
 import com.lihan.triply.auth.service.AuthService
 import com.lihan.triply.common.error.GlobalValidationHandler
 import com.lihan.triply.config.CorsProperties
 import com.lihan.triply.config.SecurityConfig
+import java.util.UUID
 import org.junit.jupiter.api.Test
 import org.mockito.BDDMockito.given
 import org.mockito.Mockito.verify
@@ -42,7 +44,7 @@ class AuthControllerTest {
 
     @Test
     fun `POST register should return 201 and TokenPair on valid request`() {
-        val request = com.lihan.triply.auth.dto.RegisterRequest(
+        val request = RegisterRequest(
             email = "user@example.com",
             password = "Password123",
             confirmPassword = "Password123"
@@ -85,7 +87,7 @@ class AuthControllerTest {
 
     @Test
     fun `POST register should return 409 when user already exists`() {
-        val request = com.lihan.triply.auth.dto.RegisterRequest(
+        val request = RegisterRequest(
             email = "user@example.com",
             password = "Password123",
             confirmPassword = "Password123"
@@ -109,7 +111,7 @@ class AuthControllerTest {
 
     @Test
     fun `POST login should return 200 and TokenPair`() {
-        val request = com.lihan.triply.auth.dto.AuthRequest("user@example.com", "Password123")
+        val request = AuthRequest("user@example.com", "Password123")
         given(authService.login(request)).willReturn(TokenPair("access-abc", "refresh-abc"))
 
         mockMvc.post("/auth/login") {
@@ -124,7 +126,7 @@ class AuthControllerTest {
 
     @Test
     fun `POST login should return 401 on invalid credentials`() {
-        val request = com.lihan.triply.auth.dto.AuthRequest("user@example.com", "WrongPass1")
+        val request = AuthRequest("user@example.com", "WrongPass1")
         given(authService.login(request)).willThrow(InvalidCredentialsException())
 
         mockMvc.post("/auth/login") {
@@ -137,22 +139,8 @@ class AuthControllerTest {
     }
 
     @Test
-    fun `POST login should return 403 when email is not confirmed`() {
-        val request = com.lihan.triply.auth.dto.AuthRequest("user@example.com", "Password123")
-        given(authService.login(request)).willThrow(EmailNotConfirmedException())
-
-        mockMvc.post("/auth/login") {
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"email":"user@example.com","password":"Password123"}"""
-        }.andExpect {
-            status { isForbidden() }
-            jsonPath("$.errors[0]") { value("Email is not confirmed.") }
-        }
-    }
-
-    @Test
-    fun `POST refresh should return 200 on valid token and 429 on rate limit`() {
-        val validRequest = com.lihan.triply.auth.dto.RefreshRequest("v1.refresh")
+    fun `POST refresh should return 200 on valid token and 401 on invalid token`() {
+        val validRequest = RefreshRequest("v1.refresh")
         given(authService.refresh(validRequest)).willReturn(TokenPair("new-access", "new-refresh"))
 
         mockMvc.post("/auth/refresh") {
@@ -164,15 +152,16 @@ class AuthControllerTest {
             jsonPath("$.refreshToken") { value("new-refresh") }
         }
 
-        val limitedRequest = com.lihan.triply.auth.dto.RefreshRequest("v1.limited")
-        given(authService.refresh(limitedRequest)).willThrow(AuthRateLimitException())
+        val invalidRequest = RefreshRequest("invalid.refresh")
+        given(authService.refresh(invalidRequest))
+            .willThrow(InvalidCredentialsException("Invalid or expired refresh token."))
 
         mockMvc.post("/auth/refresh") {
             contentType = MediaType.APPLICATION_JSON
-            content = """{"refreshToken":"v1.limited"}"""
+            content = """{"refreshToken":"invalid.refresh"}"""
         }.andExpect {
-            status { isTooManyRequests() }
-            jsonPath("$.errors[0]") { value("Too many requests. Please try again later.") }
+            status { isUnauthorized() }
+            jsonPath("$.errors[0]") { value("Invalid or expired refresh token.") }
         }
     }
 
@@ -183,9 +172,10 @@ class AuthControllerTest {
                 status { isUnauthorized() }
             }
 
+        val userId = UUID.fromString("550e8400-e29b-41d4-a716-446655440000")
         val mockJwt = Jwt.withTokenValue("test-token")
-            .header("alg", "ES256")
-            .subject("550e8400-e29b-41d4-a716-446655440000")
+            .header("alg", "HS256")
+            .subject(userId.toString())
             .build()
         given(jwtDecoder.decode("test-token")).willReturn(mockJwt)
 
@@ -195,7 +185,7 @@ class AuthControllerTest {
             status { isNoContent() }
         }
 
-        verify(authService).logout("Bearer test-token")
+        verify(authService).logout(userId)
     }
 
     @Test

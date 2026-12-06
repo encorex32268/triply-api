@@ -17,7 +17,7 @@ class OpenApiConfig {
                 Info()
                     .title("Triply Backend API")
                     .version("v1")
-                    .description("Triply backend REST API powered by Spring Boot 4 and Supabase Auth.")
+                    .description("Triply backend REST API powered by Spring Boot 4 and Spring Security JWT.")
             )
             .components(
                 Components().addSecuritySchemes(

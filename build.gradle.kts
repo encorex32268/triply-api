@@ -20,13 +20,12 @@ repositories {
 }
 
 dependencies {
-	// Web, RestClient & JSON (Spring Boot 4 Modular Starters)
+	// Web & JSON (Spring Boot 4 Modular Starters)
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
-	implementation("org.springframework.boot:spring-boot-starter-restclient")
 	implementation("org.jetbrains.kotlin:kotlin-reflect")
 	implementation("tools.jackson.module:jackson-module-kotlin")
 
-	// Security & OAuth2 Resource Server (Local Supabase JWKS Verification)
+	// Security & OAuth2 Resource Server (Spring Built-in JWT Issuance & Verification)
 	implementation("org.springframework.boot:spring-boot-starter-security")
 	implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
 

@@ -2,13 +2,13 @@
 
 # Triply Backend
 
-Backend service for Triply built with Kotlin and Spring Boot 4, integrating Supabase Auth (local `ES256` JWKS verification) and Supabase PostgreSQL.
+Backend service for Triply built with Kotlin and Spring Boot 4, using Spring Security's built-in JWT (`HS256`) authentication and PostgreSQL (Supabase).
 
 ## Tech Stack
 
 - **Language & Runtime**: Kotlin 2.4.21, Java 21
-- **Framework**: Spring Boot 4.2.0 (WebMVC, RestClient, Validation, Actuator)
-- **Security & Auth**: Spring Security OAuth2 Resource Server (Supabase JWKS `ES256` verification)
+- **Framework**: Spring Boot 4.2.0 (WebMVC, Validation, Actuator)
+- **Security & Auth**: Spring Security OAuth2 Resource Server (built-in `NimbusJwtEncoder` / `NimbusJwtDecoder` `HS256` + `BCryptPasswordEncoder`)
 - **Database**: Spring Data JPA + PostgreSQL (Supabase)
 - **API Docs**: Springdoc OpenAPI 3 (Swagger UI)
 - **Testing**: JUnit 5, Spring Boot Test, MockK, H2 (PostgreSQL compatibility mode)
@@ -23,11 +23,13 @@ Backend service for Triply built with Kotlin and Spring Boot 4, integrating Supa
 cp .env.example .env
 ```
 
-2. Edit `.env` with your Supabase project credentials:
+2. Edit `.env` with your JWT secret and PostgreSQL credentials:
 
 ```properties
-SUPABASE_PROJECT_REF=your-supabase-project-ref
-SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
+JWT_SECRET=replace-with-a-random-secret-key-at-least-32-bytes-long
+JWT_ISSUER=triply
+JWT_ACCESS_TOKEN_EXPIRATION_SECONDS=900
+JWT_REFRESH_TOKEN_EXPIRATION_SECONDS=2592000
 
 SUPABASE_DB_HOST=aws-0-<region>.pooler.supabase.com
 SUPABASE_DB_PORT=5432
@@ -41,7 +43,7 @@ FRONTEND_ORIGIN=http://localhost:3000
 
 > **Connection Notes**
 > - **IPv4 / IPv6 Networks**: Supabase Direct Connection (`db.<ref>.supabase.co`) resolves to IPv6 only. If your local or deployment network is IPv4-only, go to Supabase Dashboard → **Connect** → select **Session pooler** (e.g., `aws-1-ap-southeast-2.pooler.supabase.com:5432`, user `postgres.<project_ref>`).
-> - **Publishable Key**: Obtain this from Supabase Dashboard → **Project Settings** → **API Keys**.
+> - **JWT Secret**: `JWT_SECRET` must be at least 32 bytes for `HS256`.
 
 ---
 
@@ -87,7 +89,7 @@ Once the server is running, access the API documentation at the URLs below (note
 
 ## App Integration Guide
 
-Client apps only need to talk to this backend API and **should not** embed Supabase URLs, API keys, or database credentials.
+Client apps only need to talk to this backend API and **should not** embed JWT secrets or database credentials.
 
 1. **Local Base URLs**:
    - **iOS Simulator**: `http://localhost:8080`

@@ -2,13 +2,13 @@
 
 # Triply Backend
 
-Triply 後端服務，使用 Kotlin 與 Spring Boot 4 建構，並整合 Supabase Auth（ES256 JWKS 本地驗簽）與 Supabase PostgreSQL。
+Triply 後端服務，使用 Kotlin 與 Spring Boot 4 建構，採用 Spring Security 內建 JWT（`HS256`）認證機制與 PostgreSQL（Supabase）。
 
 ## 技術棧
 
 - **語言與執行環境**：Kotlin 2.4.21、Java 21
-- **框架**：Spring Boot 4.2.0（WebMVC、RestClient、Validation、Actuator）
-- **安全與驗證**：Spring Security OAuth2 Resource Server（透過 Supabase JWKS `ES256` 驗簽）
+- **框架**：Spring Boot 4.2.0（WebMVC、Validation、Actuator）
+- **安全與驗證**：Spring Security OAuth2 Resource Server（內建 `NimbusJwtEncoder` / `NimbusJwtDecoder` `HS256` 簽發與驗簽 + `BCryptPasswordEncoder`）
 - **資料庫**：Spring Data JPA + PostgreSQL（Supabase）
 - **API 文件**：Springdoc OpenAPI 3（Swagger UI）
 - **測試**：JUnit 5、Spring Boot Test、MockK、H2（PostgreSQL 相容模式）
@@ -23,11 +23,13 @@ Triply 後端服務，使用 Kotlin 與 Spring Boot 4 建構，並整合 Supabas
 cp .env.example .env
 ```
 
-2. 編輯 `.env` 填入 Supabase 專案設定：
+2. 編輯 `.env` 填入 JWT 密鑰與資料庫連線設定：
 
 ```properties
-SUPABASE_PROJECT_REF=your-supabase-project-ref
-SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
+JWT_SECRET=replace-with-a-random-secret-key-at-least-32-bytes-long
+JWT_ISSUER=triply
+JWT_ACCESS_TOKEN_EXPIRATION_SECONDS=900
+JWT_REFRESH_TOKEN_EXPIRATION_SECONDS=2592000
 
 SUPABASE_DB_HOST=aws-0-<region>.pooler.supabase.com
 SUPABASE_DB_PORT=5432
@@ -41,7 +43,7 @@ FRONTEND_ORIGIN=http://localhost:3000
 
 > **連線注意事項**
 > - **IPv4 / IPv6 網路**：Supabase Direct Connection（`db.<ref>.supabase.co`）僅提供 IPv6。若開發環境僅有 IPv4 路由，請至 Supabase Dashboard → **Connect** → 選擇 **Session pooler**（如 `aws-1-ap-southeast-2.pooler.supabase.com:5432`，User 為 `postgres.<project_ref>`）。
-> - **Publishable Key**：可從 Supabase Dashboard → **Project Settings** → **API Keys** 取得。
+> - **JWT 密鑰**：`JWT_SECRET` 長度至少需 32 bytes（用於 `HS256` 簽章）。
 
 ---
 
@@ -87,7 +89,7 @@ FRONTEND_ORIGIN=http://localhost:3000
 
 ## App 端串接指南
 
-App 端只需對接本後端 API，**不需要**在 App 端存放 Supabase URL、API Key 或資料庫密碼。
+App 端只需對接本後端 API，**不需要**在 App 端存放 JWT 密鑰或資料庫密碼。
 
 1. **本機測試 Base URL**：
    - **iOS 模擬器**：`http://localhost:8080`

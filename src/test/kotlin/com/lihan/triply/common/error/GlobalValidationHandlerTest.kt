@@ -1,9 +1,6 @@
 package com.lihan.triply.common.error
 
 import com.lihan.triply.auth.dto.RegisterRequest
-import com.lihan.triply.auth.exception.AuthProviderException
-import com.lihan.triply.auth.exception.AuthRateLimitException
-import com.lihan.triply.auth.exception.EmailNotConfirmedException
 import com.lihan.triply.auth.exception.InvalidCredentialsException
 import com.lihan.triply.auth.exception.UserAlreadyExistsException
 import jakarta.validation.Valid
@@ -56,10 +53,7 @@ class GlobalValidationHandlerTest {
     fun `should map each AuthException to expected status and ErrorResponse`() {
         val cases = listOf(
             InvalidCredentialsException() to HttpStatus.UNAUTHORIZED,
-            EmailNotConfirmedException() to HttpStatus.FORBIDDEN,
-            UserAlreadyExistsException() to HttpStatus.CONFLICT,
-            AuthRateLimitException() to HttpStatus.TOO_MANY_REQUESTS,
-            AuthProviderException() to HttpStatus.BAD_GATEWAY
+            UserAlreadyExistsException() to HttpStatus.CONFLICT
         )
 
         cases.forEach { (exception, expectedStatus) ->

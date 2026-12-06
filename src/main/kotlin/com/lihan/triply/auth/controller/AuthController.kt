@@ -5,11 +5,11 @@ import com.lihan.triply.auth.dto.RefreshRequest
 import com.lihan.triply.auth.dto.RegisterRequest
 import com.lihan.triply.auth.dto.TokenPair
 import com.lihan.triply.auth.dto.UserProfileResponse
+import com.lihan.triply.auth.exception.InvalidCredentialsException
 import com.lihan.triply.auth.service.AuthService
 import com.lihan.triply.common.error.ErrorResponse
 import com.lihan.triply.config.OpenApiConfig
 import io.swagger.v3.oas.annotations.Operation
-import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
@@ -17,14 +17,13 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
-import org.springframework.http.HttpHeaders
+import java.util.UUID
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
-import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
@@ -49,11 +48,6 @@ class AuthController(
                 responseCode = "409",
                 description = "User already exists",
                 content = [Content(mediaType = "application/json", schema = Schema(implementation = ErrorResponse::class))]
-            ),
-            ApiResponse(
-                responseCode = "429",
-                description = "Rate limit exceeded",
-                content = [Content(mediaType = "application/json", schema = Schema(implementation = ErrorResponse::class))]
             )
         ]
     )
@@ -76,16 +70,6 @@ class AuthController(
                 responseCode = "401",
                 description = "Invalid credentials",
                 content = [Content(mediaType = "application/json", schema = Schema(implementation = ErrorResponse::class))]
-            ),
-            ApiResponse(
-                responseCode = "403",
-                description = "Email not confirmed",
-                content = [Content(mediaType = "application/json", schema = Schema(implementation = ErrorResponse::class))]
-            ),
-            ApiResponse(
-                responseCode = "429",
-                description = "Rate limit exceeded",
-                content = [Content(mediaType = "application/json", schema = Schema(implementation = ErrorResponse::class))]
             )
         ]
     )
@@ -106,11 +90,6 @@ class AuthController(
             ApiResponse(
                 responseCode = "401",
                 description = "Invalid or expired refresh token",
-                content = [Content(mediaType = "application/json", schema = Schema(implementation = ErrorResponse::class))]
-            ),
-            ApiResponse(
-                responseCode = "429",
-                description = "Rate limit exceeded",
                 content = [Content(mediaType = "application/json", schema = Schema(implementation = ErrorResponse::class))]
             )
         ]
@@ -136,11 +115,13 @@ class AuthController(
     )
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun logout(
-        @Parameter(hidden = true)
-        @RequestHeader(HttpHeaders.AUTHORIZATION) authorizationHeader: String
-    ) {
-        authService.logout(authorizationHeader)
+    fun logout(@AuthenticationPrincipal jwt: Jwt) {
+        val userId = try {
+            UUID.fromString(jwt.subject ?: throw InvalidCredentialsException())
+        } catch (_: IllegalArgumentException) {
+            throw InvalidCredentialsException()
+        }
+        authService.logout(userId)
     }
 
     @Operation(

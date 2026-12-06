@@ -2,13 +2,13 @@
 
 # Triply Backend
 
-Kotlin と Spring Boot 4 で構築された Triply のバックエンドサービスです。Supabase Auth（`ES256` JWKS によるローカル署名検証）および Supabase PostgreSQL と連携します。
+Kotlin と Spring Boot 4 で構築された Triply のバックエンドサービスです。Spring Security 組み込みの JWT（`HS256`）認証と PostgreSQL（Supabase）を使用しています。
 
 ## 技術スタック
 
 - **言語・ランタイム**: Kotlin 2.4.21、Java 21
-- **フレームワーク**: Spring Boot 4.2.0（WebMVC、RestClient、Validation、Actuator）
-- **セキュリティ・認証**: Spring Security OAuth2 Resource Server（Supabase JWKS `ES256` 検証）
+- **フレームワーク**: Spring Boot 4.2.0（WebMVC、Validation、Actuator）
+- **セキュリティ・認証**: Spring Security OAuth2 Resource Server（組み込み `NimbusJwtEncoder` / `NimbusJwtDecoder` `HS256` + `BCryptPasswordEncoder`）
 - **データベース**: Spring Data JPA + PostgreSQL（Supabase）
 - **API ドキュメント**: Springdoc OpenAPI 3（Swagger UI）
 - **テスト**: JUnit 5、Spring Boot Test、MockK、H2（PostgreSQL 互換モード）
@@ -23,11 +23,13 @@ Kotlin と Spring Boot 4 で構築された Triply のバックエンドサー�
 cp .env.example .env
 ```
 
-2. `.env` を編集し、Supabase プロジェクトの接続情報を設定します：
+2. `.env` を編集し、JWT シークレットとデータベース接続情報を設定します：
 
 ```properties
-SUPABASE_PROJECT_REF=your-supabase-project-ref
-SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
+JWT_SECRET=replace-with-a-random-secret-key-at-least-32-bytes-long
+JWT_ISSUER=triply
+JWT_ACCESS_TOKEN_EXPIRATION_SECONDS=900
+JWT_REFRESH_TOKEN_EXPIRATION_SECONDS=2592000
 
 SUPABASE_DB_HOST=aws-0-<region>.pooler.supabase.com
 SUPABASE_DB_PORT=5432
@@ -41,7 +43,7 @@ FRONTEND_ORIGIN=http://localhost:3000
 
 > **接続に関する注意点**
 > - **IPv4 / IPv6 ネットワーク**: Supabase の Direct Connection（`db.<ref>.supabase.co`）は IPv6 のみに対応しています。開発環境が IPv4 のみの場合は、Supabase Dashboard → **Connect** → **Session pooler** を選択してください（例：`aws-1-ap-southeast-2.pooler.supabase.com:5432`、ユーザー名は `postgres.<project_ref>`）。
-> - **Publishable Key**: Supabase Dashboard → **Project Settings** → **API Keys** から取得できます。
+> - **JWT シークレット**: `JWT_SECRET` は `HS256` 用に 32 バイト以上である必要があります。
 
 ---
 
@@ -87,7 +89,7 @@ FRONTEND_ORIGIN=http://localhost:3000
 
 ## アプリ側連携ガイド
 
-クライアントアプリはこのバックエンド API のみと通信するため、アプリ側に Supabase の URL・API キー・DB パスワードを持たせる**必要はありません**。
+クライアントアプリはこのバックエンド API のみと通信するため、アプリ側に JWT シークレットや DB パスワードを持たせる**必要はありません**。
 
 1. **ローカルテスト用 Base URL**:
    - **iOS シミュレータ**: `http://localhost:8080`
