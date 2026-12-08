@@ -1,0 +1,12 @@
+.git
+.github
+.gradle
+.idea
+.kotlin
+.DS_Store
+.env
+.env.*
+build/
+docs/
+spec/
+*.md

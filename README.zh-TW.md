@@ -2,7 +2,11 @@
 
 # Triply Backend
 
+[![CI](https://github.com/encorex32268/triply-api/actions/workflows/ci.yml/badge.svg)](https://github.com/encorex32268/triply-api/actions/workflows/ci.yml)
+
 Triply 後端服務，使用 Kotlin 與 Spring Boot 4 建構，採用 Spring Security 內建 JWT（`HS256`）認證機制與 PostgreSQL（Supabase）。
+
+Mobile Client (KMP)：[Triply](https://github.com/encorex32268/Triply)
 
 ## 技術棧
 
@@ -12,6 +16,61 @@ Triply 後端服務，使用 Kotlin 與 Spring Boot 4 建構，採用 Spring Sec
 - **資料庫**：Spring Data JPA + PostgreSQL（Supabase）
 - **API 文件**：Springdoc OpenAPI 3（Swagger UI）
 - **測試**：JUnit 5、Spring Boot Test、MockK、H2（PostgreSQL 相容模式）
+
+---
+
+## Roadmap / 功能範圍
+
+- ✅ **Phase 1**：Auth 與 JWT Token 生命週期（Register / Login / Refresh / Logout / Me）
+- 🚧 **Phase 2**：Trips CRUD 與 AI 行程規劃產生（AI Itinerary Generation）
+
+---
+
+## 架構與 Auth 流程
+
+### 請求架構
+
+```mermaid
+flowchart LR
+    Client["Triply Client (KMP)"] --> Filter["Spring Security\nOAuth2 Resource Server\n(HS256 NimbusJwtDecoder)"]
+    Filter --> Controller["AuthController"]
+    Controller --> Service["AuthService / JwtService"]
+    Service --> JPA["Spring Data JPA\n(User & RefreshToken Repos)"]
+    JPA --> DB[("PostgreSQL\n(Supabase)")]
+```
+
+### JWT Access / Refresh Token 換發流程
+
+```mermaid
+sequenceDiagram
+    participant Client as Triply Client (KMP)
+    participant Filter as Spring Security JWT Filter
+    participant Controller as AuthController
+    participant Service as AuthService / JwtService
+    participant DB as PostgreSQL (Supabase)
+
+    Client->>Controller: POST /auth/login (或 /auth/register)
+    Controller->>Service: 驗證帳號密碼 (BCrypt)
+    Service->>DB: 儲存雜湊後的 refreshToken
+    Service-->>Client: 200 OK (accessToken + refreshToken)
+
+    Client->>Filter: GET /auth/me (Authorization: Bearer accessToken)
+    Filter->>Filter: 驗證 HS256 JWT 簽章與過期時間
+    Filter->>Controller: 已驗證的使用者身分
+    Controller-->>Client: 200 OK (userId + email)
+
+    Note over Client,DB: 當 accessToken 過期時 (401 Unauthorized)
+    Client->>Controller: POST /auth/refresh (refreshToken)
+    Controller->>Service: 驗證 token hash 與過期時間
+    Service->>DB: 撤銷舊 refreshToken 並儲存新 hash
+    Service-->>Client: 200 OK (輪換後的 TokenPair)
+
+    Client->>Filter: POST /auth/logout (Authorization: Bearer accessToken)
+    Filter->>Controller: 已驗證的使用者身分
+    Controller->>Service: 撤銷所有有效的 refresh tokens
+    Service->>DB: 將該使用者的 refresh tokens 標記為 revoked
+    Controller-->>Client: 204 No Content
+```
 
 ---
 
@@ -57,6 +116,13 @@ FRONTEND_ORIGIN=http://localhost:3000
 ./gradlew test
 ```
 
+### Docker
+
+```bash
+docker build -t triply-api .
+docker run --rm -p 8080:8080 --env-file .env triply-api
+```
+
 ---
 
 ## Swagger / OpenAPI 文件
@@ -64,7 +130,9 @@ FRONTEND_ORIGIN=http://localhost:3000
 啟動伺服器後可存取以下端點（注意 **Spring Boot 4 預設不匹配尾端斜線 `/`**）：
 
 - **Swagger UI**：`http://localhost:8080/swagger-ui/index.html`（或 `http://localhost:8080/swagger-ui.html`）
-- **OpenAPI JSON**：`http://localhost:8080/v3/api-docs`（**請勿加上尾端 `/`**）
+- **OpenAPI JSON**：`http://localhost:8080/v3/api-docs`（**請勿加上尾端斜線 `/`**）
+
+![Swagger UI](./docs/images/swagger-ui.png)
 
 ### 在 Swagger UI 測試受保護的 API
 1. 先呼叫 `POST /auth/login` 或 `POST /auth/register` 取得 `accessToken`。

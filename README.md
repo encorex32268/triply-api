@@ -2,7 +2,11 @@
 
 # Triply Backend
 
+[![CI](https://github.com/encorex32268/triply-api/actions/workflows/ci.yml/badge.svg)](https://github.com/encorex32268/triply-api/actions/workflows/ci.yml)
+
 Backend service for Triply built with Kotlin and Spring Boot 4, using Spring Security's built-in JWT (`HS256`) authentication and PostgreSQL (Supabase).
+
+Mobile Client (KMP): [Triply](https://github.com/encorex32268/Triply)
 
 ## Tech Stack
 
@@ -12,6 +16,61 @@ Backend service for Triply built with Kotlin and Spring Boot 4, using Spring Sec
 - **Database**: Spring Data JPA + PostgreSQL (Supabase)
 - **API Docs**: Springdoc OpenAPI 3 (Swagger UI)
 - **Testing**: JUnit 5, Spring Boot Test, MockK, H2 (PostgreSQL compatibility mode)
+
+---
+
+## Roadmap / Feature Scope
+
+- ✅ **Phase 1**: Auth & JWT Token Lifecycle (Register / Login / Refresh / Logout / Me)
+- 🚧 **Phase 2**: Trips CRUD & AI Itinerary Generation
+
+---
+
+## Architecture & Auth Flow
+
+### Request Architecture
+
+```mermaid
+flowchart LR
+    Client["Triply Client (KMP)"] --> Filter["Spring Security\nOAuth2 Resource Server\n(HS256 NimbusJwtDecoder)"]
+    Filter --> Controller["AuthController"]
+    Controller --> Service["AuthService / JwtService"]
+    Service --> JPA["Spring Data JPA\n(User & RefreshToken Repos)"]
+    JPA --> DB[("PostgreSQL\n(Supabase)")]
+```
+
+### JWT Access / Refresh Token Flow
+
+```mermaid
+sequenceDiagram
+    participant Client as Triply Client (KMP)
+    participant Filter as Spring Security JWT Filter
+    participant Controller as AuthController
+    participant Service as AuthService / JwtService
+    participant DB as PostgreSQL (Supabase)
+
+    Client->>Controller: POST /auth/login (or /auth/register)
+    Controller->>Service: Validate credentials (BCrypt)
+    Service->>DB: Save hashed refreshToken
+    Service-->>Client: 200 OK (accessToken + refreshToken)
+
+    Client->>Filter: GET /auth/me (Authorization: Bearer accessToken)
+    Filter->>Filter: Verify HS256 JWT signature & expiry
+    Filter->>Controller: Authenticated principal
+    Controller-->>Client: 200 OK (userId + email)
+
+    Note over Client,DB: When accessToken expires (401 Unauthorized)
+    Client->>Controller: POST /auth/refresh (refreshToken)
+    Controller->>Service: Verify token hash & expiry
+    Service->>DB: Revoke old refreshToken & save new hash
+    Service-->>Client: 200 OK (rotated TokenPair)
+
+    Client->>Filter: POST /auth/logout (Authorization: Bearer accessToken)
+    Filter->>Controller: Authenticated principal
+    Controller->>Service: Revoke all active refresh tokens
+    Service->>DB: Mark user's refresh tokens revoked
+    Controller-->>Client: 204 No Content
+```
 
 ---
 
@@ -57,6 +116,13 @@ FRONTEND_ORIGIN=http://localhost:3000
 ./gradlew test
 ```
 
+### Docker
+
+```bash
+docker build -t triply-api .
+docker run --rm -p 8080:8080 --env-file .env triply-api
+```
+
 ---
 
 ## Swagger / OpenAPI Documentation
@@ -65,6 +131,8 @@ Once the server is running, access the API documentation at the URLs below (note
 
 - **Swagger UI**: `http://localhost:8080/swagger-ui/index.html` (or `http://localhost:8080/swagger-ui.html`)
 - **OpenAPI JSON**: `http://localhost:8080/v3/api-docs` (**do not append a trailing `/`**)
+
+![Swagger UI](./docs/images/swagger-ui.png)
 
 ### Testing Protected Endpoints in Swagger UI
 1. Call `POST /auth/login` or `POST /auth/register` to obtain an `accessToken`.
